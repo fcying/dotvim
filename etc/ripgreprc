@@ -25,6 +25,7 @@
 --glob=!GRTAGS
 --glob=!GPATH
 --glob=!tags
+--glob=!compile_commands.json
 --glob=!.pyc
 --glob=!.tmp
 --glob=!.swp

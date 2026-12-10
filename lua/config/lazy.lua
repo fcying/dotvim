@@ -119,8 +119,6 @@ require("lazy").setup(plugins, {
                 --"matchit",
                 --"matchparen",
                 "gzip",
-                "netrw",
-                "netrwPlugin",
                 "tarPlugin",
                 "tohtml",
                 "tutor",

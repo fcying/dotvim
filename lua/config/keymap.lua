@@ -48,10 +48,6 @@ map("x", "<", "<gv")
 map("n", ">", ">>")
 map("x", ">", ">gv|")
 
--- remap q Q {{{
-map("n", "Q", "q")
-map("n", "q", "<nop>")
-
 -- esc clear hl {{{
 map("", "<esc>", function()
     vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<Esc>", true, false, true), "n", true)

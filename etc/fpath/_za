@@ -1,4 +1,4 @@
-#compdef za zellij_attach
+#compdef za zellij_attach zrm zellij_remove_layout
 
 (( CURRENT == 2 )) || return 1
 

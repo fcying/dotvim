@@ -53,8 +53,8 @@ end
 vim.o.shadafile = vim.fs.joinpath(vim.fn.stdpath("state"), "shadafile")
 vim.opt.undodir = vim.fs.joinpath(vim.g.runtime_dir, "undodir_nvim")
 
-if vim.fn.has("nvim-0.12") == 0 then
-    vim.notify("This config requires Neovim 0.12 or newer", vim.log.levels.ERROR)
+if vim.fn.has("nvim-0.13") == 0 then
+    vim.notify("This config requires Neovim 0.13 or newer", vim.log.levels.ERROR)
 end
 
 local util = require("util")

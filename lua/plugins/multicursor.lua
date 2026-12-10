@@ -1,16 +1,18 @@
 return {
     "jake-stewart/multicursor.nvim",
-    branch = "1.0",
     config = function()
         local mc = require("multicursor-nvim")
 
         mc.setup()
 
-        -- Add a cursor and jump to the next word under cursor.
-        vim.keymap.set({ "n", "v" }, "<c-n>", function() mc.addCursor("*") end)
+        -- Add a cursor at the next matching word or selection.
+        vim.keymap.set({ "n", "x" }, "<c-n>", function() mc.matchAddCursor(1) end)
+        -- Skip the next matching word or selection.
+        vim.keymap.set({ "n", "x" }, "q", function() mc.matchSkipCursor(1) end)
 
-        -- Jump to the next word under cursor but do not add a cursor.
-        vim.keymap.set({ "n", "v" }, "q", function() mc.skipCursor("*") end)
+        -- Original mappings kept for comparison:
+        -- vim.keymap.set({ "n", "v" }, "<c-n>", function() mc.addCursor("*") end)
+        -- vim.keymap.set({ "n", "v" }, "q", function() mc.skipCursor("*") end)
 
         -- -- Delete the main cursor.
         -- vim.keymap.set({ "n", "v" }, "<leader>x", mc.deleteCursor)

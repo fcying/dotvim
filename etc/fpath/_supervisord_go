@@ -1,0 +1,126 @@
+#compdef supervisord
+
+local context state line option
+local -A opt_args
+local -a query
+query=("$words[1]")
+if (( ${+_comp_priv_prefix} )); then
+  query=("${_comp_priv_prefix[@]}" "$words[1]")
+fi
+
+_supervisord_programs() {
+  local entry name group
+  local -a entries programs
+  entries=("${(@f)$(command "${query[@]}" status 2>/dev/null)}")
+  if (( $? != 0 )); then
+    if (( ! ${+_comp_priv_prefix} )); then
+      return 1
+    fi
+    entries=("${(@f)$(command "${query[@]:${#_comp_priv_prefix}}" status 2>/dev/null)}")
+    if (( $? != 0 )); then
+      return 1
+    fi
+  fi
+  for entry in "${entries[@]}"; do
+    if [[ $entry == $'\e['* ]]; then
+      entry=${entry#*m}
+    fi
+    name=${entry%%[[:space:]]*}
+    if [[ $name == *:* ]]; then
+      group=${name%%:*}
+      if [[ $group == ${name#*:} ]]; then
+        name=$group
+      fi
+    fi
+    programs+=("$name")
+  done
+  compadd -- "${programs[@]}"
+}
+
+_arguments -C \
+  '(-c --configuration)'{-c,--configuration}'[configuration file]:configuration file:_files' \
+  '(-d --daemon)'{-d,--daemon}'[run as daemon]' \
+  '--env-file[environment file]:environment file:_files' \
+  '(-h --help)'{-h,--help}'[show help]' \
+  '1:command:->command' \
+  '*::argument:->argument'
+
+for option in -c --configuration --env-file; do
+  if (( ${+opt_args[$option]} )); then
+    query+=("$option" "$opt_args[$option]")
+  fi
+done
+
+case $state in
+  command)
+    local -a commands
+    commands=(
+      'ctl:control a running daemon'
+      'init:initialize a template'
+      'service:manage the service'
+      'version:show the version'
+    )
+    _describe 'command' commands
+    ;;
+  argument)
+    case $line[1] in
+      ctl)
+        query+=(ctl)
+        _arguments -C \
+          '(-s --serverurl)'{-s,--serverurl}'[server URL]:URL:' \
+          '(-u --user)'{-u,--user}'[user name]:user:' \
+          '(-P --password)'{-P,--password}'[password]:password:' \
+          '(-v --verbose)'{-v,--verbose}'[show verbose debug information]' \
+          '(-h --help)'{-h,--help}'[show help]' \
+          '1:command:->ctl_command' \
+          '*::argument:->ctl_argument'
+        for option in -s --serverurl -u --user -P --password; do
+          if (( ${+opt_args[$option]} )); then
+            query+=("$option" "$opt_args[$option]")
+          fi
+        done
+        case $state in
+          ctl_command)
+            local -a ctl_commands
+            ctl_commands=(
+              'add:activate configuration updates'
+              'clear:clear program logs'
+              'fg:run a program in the foreground'
+              'pid:get program PID'
+              'reload:reload configuration and start programs'
+              'remove:deactivate configuration updates'
+              'reread:reload configuration without restarting'
+              'restart:restart programs'
+              'shutdown:shut down supervisord'
+              'signal:send a signal to programs'
+              'start:start programs'
+              'status:show program status'
+              'stop:stop programs'
+              'tail:show program logs'
+              'update:reload configuration and start programs'
+            )
+            _describe 'ctl command' ctl_commands
+            ;;
+          ctl_argument)
+            case $line[1] in
+              signal)
+                _arguments '1:signal:_signals' '*:program:_supervisord_programs'
+                ;;
+              tail)
+                _arguments '-f[follow log output]' '1:program:_supervisord_programs' '2:log type:(stdout stderr)'
+                ;;
+              add|clear|fg|pid|remove|restart|start|status|stop|update)
+                _arguments '*:program:_supervisord_programs'
+                ;;
+            esac
+            ;;
+        esac
+        ;;
+      init)
+        _arguments \
+          '(-o --output)'{-o,--output}'[output file]:output file:_files' \
+          '(-h --help)'{-h,--help}'[show help]'
+        ;;
+    esac
+    ;;
+esac

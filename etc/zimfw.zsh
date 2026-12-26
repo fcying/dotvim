@@ -13,6 +13,9 @@ source "$ZIM_HOME/init.zsh"
 
 function zimfw_completion_config() {
     # Local additions to the Zim completion module.
+    autoload -Uz _supervisord_go
+    compdef _supervisord_go supervisord
+
     setopt PATH_DIRS
     setopt AUTO_MENU
     setopt AUTO_LIST

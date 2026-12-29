@@ -202,6 +202,7 @@ function configs.lua()
                         "inject-field",
                         "lowercase-global",
                         "redundant-parameter",
+                        "need-check-nil",
                     },
                 },
                 format = {

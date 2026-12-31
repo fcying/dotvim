@@ -343,7 +343,8 @@ elif [ -d "/home/linuxbrew/.linuxbrew/bin" ]; then
     HOMEBREW_PREFIX=/home/linuxbrew/.linuxbrew
 fi
 if [ -n "$HOMEBREW_PREFIX" ]; then
-    fpath=($HOMEBREW_PREFIX/share/zsh/site-functions ${fpath[@]})
+    # Keep local completions ahead of Homebrew's autoloaded functions.
+    fpath=($MY_CONFIG_DIR/fpath $HOMEBREW_PREFIX/share/zsh/site-functions ${fpath[@]})
     export MANPATH="$HOMEBREW_PREFIX/share/man:$MANPATH"
     export INFOPATH="$HOMEBREW_PREFIX/share/info:$INFOPATH"
     function brew() {

@@ -19,6 +19,25 @@ function M.git_status()
     return status, false
 end
 
+function M.just_status()
+    local just = package.loaded["just"]
+    if not just then
+        return ""
+    end
+
+    local status = just.status()
+    if not status.running then
+        return ""
+    end
+
+    -- The first argument may be an option or a variable assignment, not a recipe.
+    local name = status.task
+    if name:sub(1, 1) == "-" or name:find("[=%%%s]") then
+        return string.format("Just %ds", status.elapsed)
+    end
+    return string.format("Just: %s %ds", name, status.elapsed)
+end
+
 function M.indent()
     local ret = ""
 

@@ -40,6 +40,8 @@ _supervisord_programs() {
 _arguments -C \
   '(-c --configuration)'{-c,--configuration}'[configuration file]:configuration file:_files' \
   '(-d --daemon)'{-d,--daemon}'[run as daemon]' \
+  '(-n --nodaemon)'{-n,--nodaemon}'[run in the foreground]' \
+  '(-e --loglevel)'{-e,--loglevel}'[set log level]:level:(critical error warn info debug)' \
   '--env-file[environment file]:environment file:_files' \
   '(-h --help)'{-h,--help}'[show help]' \
   '1:command:->command' \
@@ -70,11 +72,15 @@ case $state in
           '(-s --serverurl)'{-s,--serverurl}'[server URL]:URL:' \
           '(-u --user)'{-u,--user}'[user name]:user:' \
           '(-P --password)'{-P,--password}'[password]:password:' \
+          '--cacertfile[CA certificate for TLS]:CA certificate:_files' \
+          '--certfile[client certificate for TLS]:certificate:_files' \
+          '--keyfile[client key for TLS]:key file:_files' \
+          '--servername[server name for TLS]:server name:_hosts' \
           '(-v --verbose)'{-v,--verbose}'[show verbose debug information]' \
           '(-h --help)'{-h,--help}'[show help]' \
           '1:command:->ctl_command' \
           '*::argument:->ctl_argument'
-        for option in -s --serverurl -u --user -P --password; do
+        for option in -s --serverurl -u --user -P --password --cacertfile --certfile --keyfile --servername; do
           if (( ${+opt_args[$option]} )); then
             query+=("$option" "$opt_args[$option]")
           fi
@@ -98,6 +104,7 @@ case $state in
               'stop:stop programs'
               'tail:show program logs'
               'update:reload configuration and start programs'
+              'upload:upload a configuration file'
             )
             _describe 'ctl command' ctl_commands
             ;;
@@ -109,12 +116,22 @@ case $state in
               tail)
                 _arguments '-f[follow log output]' '1:program:_supervisord_programs' '2:log type:(stdout stderr)'
                 ;;
+              upload)
+                _arguments \
+                  '--persist[save the configuration to disk]' \
+                  '--start[start new programs after upload]' \
+                  '(-h --help)'{-h,--help}'[show help]' \
+                  '1:configuration file:_files'
+                ;;
               add|clear|fg|pid|remove|restart|start|status|stop|update)
                 _arguments '*:program:_supervisord_programs'
                 ;;
             esac
             ;;
         esac
+        ;;
+      service)
+        _arguments '1:service action:(install uninstall start stop)'
         ;;
       init)
         _arguments \

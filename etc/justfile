@@ -6,8 +6,11 @@ set script-interpreter := ["bash", "-euo", "pipefail"]
 os := os()
 py := if os == "windows" { "python" } else { "python3" }
 
-run file="":
-    file="{{file}}"
+_default:
+    just --justfile {{quote(justfile())}} --list
+
+run file:
+    file={{quote(file)}}
     ext="${file##*.}"
     if [ "$ext" = "sh" ]; then
         bash "$file"
@@ -16,5 +19,6 @@ run file="":
     elif [ "$ext" = "go" ]; then
         go run "$file"
     else
-        echo "Unsupported extension: $ext"
+        echo "Unsupported extension: $ext" >&2
+        exit 1
     fi

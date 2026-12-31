@@ -1,5 +1,213 @@
 #compdef just
-source <(JUST_COMPLETE=zsh just)
-if [ "$funcstack[1]" = "_just" ]; then
-  _clap_dynamic_completer_just "$@"
+
+_just_recipes() {
+  setopt localoptions extendedglob
+  local json entry record doc recipe name field value arg key label signature
+  local color_pattern color_codes default_value choice default_color='1;32'
+  local MATCH MBEGIN MEND
+  local -a match mbegin mend recipes positional choices colored
+  local -A param opt_name help defaults patterns switches repeatable labels
+
+  zmodload -i zsh/complist
+  # The root recipe table follows submodules in just's compact JSON dump.
+  json=$(just --dump --dump-format json 2>/dev/null) || return 2
+  [[ $json =~ '^.*"recipes":\{' ]] || return 2
+  json=${json[MEND+1,-1]}
+  local separator='"doc":'
+  local str='"([^"\\]|\\.)*"'
+  local header_re='^(null|'$str'),"name":"([^"]+)","parameters":\['
+  local object_re="^\\{([^\"{}]|$str)*\\}"
+  local field_re="\"([a-z]+)\":($str|true|false|\\[$str(,$str)*\\]|\\[)"
+  for entry in "${(@ps/$separator/)json}"; do
+    [[ $entry =~ $header_re ]] || continue
+    recipe=$match[3]
+    if (( CURRENT > 2 )) && [[ $recipe != $words[2] ]]; then
+      continue
+    fi
+    [[ $entry == *'"private":true'* ]] && continue
+    doc=''
+    if (( CURRENT == 2 )) && [[ $match[1] != null ]]; then
+      doc=${(Q)match[1]}
+    fi
+    entry=${entry[MEND+1,-1]}
+    signature=''
+    color_pattern=''
+    color_codes=''
+    opt_name=()
+
+    # Read only parameter objects. A default expression marks an optional
+    # argument, but only a string literal is safe to offer as its value.
+    while [[ $entry =~ $object_re ]]; do
+      record=$MATCH
+      entry=${entry[MEND+1,-1]#,}
+      param=()
+      while [[ $record =~ $field_re ]]; do
+        field=$match[1]
+        value=$match[2]
+        record=${record[MEND+1,-1]}
+        if [[ $field == default && $value == '['* ]]; then
+          param[optional]=1
+          continue
+        fi
+        param[$field]=${(Q)value}
+      done
+      name=$param[name]
+      if [[ -n $param[long] || -n $param[short] ]]; then
+        [[ -n $param[long] ]] && opt_name[--$param[long]]=$name
+        [[ -n $param[short] ]] && opt_name[-$param[short]]=$name
+        (( CURRENT == 2 )) && continue
+      elif (( CURRENT > 2 )); then
+        positional+=("$name")
+      fi
+
+      # A pattern may be a string or a list. Only literal alternatives are
+      # candidates; regex syntax is not a value to insert into the shell.
+      value=$param[pattern]
+      if [[ $value == '['*']' ]]; then
+        value=${value[2,-2]//,/|}
+      fi
+      choices=()
+      for arg in "${(@s:|:)value}"; do
+        [[ $arg == [[:alnum:]_/:\ -]## ]] && choices+=("$arg")
+      done
+      label=$name
+      if [[ $param[kind] == (plus|star) ]]; then
+        label+='...'
+      fi
+      if [[ -n ${param[default]+set} || -n $param[optional] || $param[kind] == star ]]; then
+        label="[$label]"
+      else
+        label="<$label>"
+      fi
+      if (( CURRENT == 2 )); then
+        # Match display text with complist captures, never put escapes in candidates.
+        if (( $#choices )); then
+          colored=()
+          for choice in "${choices[@]}"; do
+            if [[ $choice == "$param[default]" ]]; then
+              colored+=("(${choice//:/?})")
+              color_codes+="=$default_color"
+            else
+              colored+=("${choice//:/?}")
+            fi
+          done
+          color_pattern+="?${(j:?:)colored}? "
+          label="$label[1]${(j:|:)choices}$label[-1]"
+        elif (( ${+param[default]} )); then
+          default_value=${param[default]:-'""'}
+          # Match the value by length so glob and color delimiters stay literal.
+          color_pattern+="?${label[2,-2]}?(${default_value//?/?})? "
+          color_codes+="=$default_color"
+          label="${label[1,-2]}=$default_value]"
+        else
+          color_pattern+="${label//?/?} "
+        fi
+        signature+="$label "
+        continue
+      fi
+
+      labels[$name]="$label${param[help]:+ -- $param[help]}"
+      help[$name]=${param[help]:-$name}
+      patterns[$name]=${(j:|:)choices}
+      defaults[$name]=$param[default]
+      if [[ $param[kind] == (plus|star) || $param[multiple] == true ]]; then
+        repeatable[$name]=1
+      fi
+      if [[ $param[flag] == true || -n ${param[value]+set} ]]; then
+        switches[$name]=1
+      fi
+    done
+    if (( CURRENT > 2 )); then
+      _just_recipe_args
+      return
+    fi
+    if (( $#opt_name )); then
+      signature="[OPTIONS] $signature"
+    fi
+    if [[ -n $color_codes ]]; then
+      _comp_colors+=("=(#b)$recipe *${color_pattern% }*=$color_codes")
+    fi
+    signature+=$doc
+    signature=${signature% }
+    recipes+=("$recipe${signature:+:$signature}")
+  done
+  (( CURRENT == 2 )) || return 2
+  _describe 'recipe' recipes
+}
+
+_just_recipe_args() {
+  local arg key name pending
+  local -i position=1
+  local -a flags choices
+  local -A used
+
+  # A switch consumes no value. A separate option value consumes no position.
+  for arg in "${(@Q)words[3,CURRENT-1]}"; do
+    if [[ -n $pending ]]; then
+      pending=''
+    elif [[ $arg == -- ]]; then
+      opt_name=()
+    elif [[ -n ${opt_name[${arg%%=*}]} ]]; then
+      name=$opt_name[${arg%%=*}]
+      used[$name]=1
+      if [[ $arg != *=* && -z $switches[$name] ]]; then
+        pending=$name
+      fi
+    else
+      (( ++position ))
+    fi
+  done
+
+  if [[ -n $pending ]]; then
+    name=$pending
+  elif [[ $PREFIX == -* && $#opt_name -gt 0 ]]; then
+    key=${PREFIX%%=*}
+    if [[ $PREFIX == *=* && -n $opt_name[$key] ]]; then
+      name=$opt_name[$key]
+      [[ -z $switches[$name] ]] || return 1
+      compset -P '*='
+    else
+      for key name in "${(@kv)opt_name}"; do
+        if [[ -z $used[$name] || -n $repeatable[$name] ]]; then
+          flags+=("$key:$help[$name]")
+        fi
+      done
+      _describe 'recipe option' flags
+      return
+    fi
+  else
+    name=$positional[position]
+    if [[ -z $name && -n $positional[-1] && -n $repeatable[$positional[-1]] ]]; then
+      name=$positional[-1]
+    fi
+    [[ -n $name ]] || return 2
+  fi
+
+  if [[ -n $patterns[$name] ]]; then
+    choices=("${(@s:|:)patterns[$name]}")
+    if [[ -n $defaults[$name] && ${choices[(Ie)$defaults[$name]]} -gt 0 ]]; then
+      _comp_colors+=("=${defaults[$name]//:/?}=$default_color")
+    fi
+  elif [[ -n $defaults[$name] ]]; then
+    choices=("$defaults[$name]")
+  fi
+  compadd -x "$labels[$name]"
+  if (( $#choices )); then
+    compadd -a choices
+  else
+    _files
+  fi
+}
+
+if [[ $words[2] != -* ]]; then
+  _just_recipes
+  local ret=$?
+  (( CURRENT > 2 && ret == 2 )) || return $ret
 fi
+
+if (( ! $+functions[_clap_dynamic_completer_just] )); then
+  source <(JUST_COMPLETE=zsh just)
+  # The generated script registers its own completer. Keep this dispatcher.
+  compdef _just just
+fi
+_clap_dynamic_completer_just "$@"

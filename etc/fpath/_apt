@@ -10,9 +10,10 @@ _apt_custom() {
   local -a commands common_options generic_options transaction_options options expl_packages
 
   commands=(
-    list search show showsrc install reinstall remove purge autoremove autopurge
-    update upgrade full-upgrade dist-upgrade edit-sources help source build-dep
-    clean autoclean download changelog moo modernize-sources depends rdepends policy
+    list search show info showsrc install reinstall remove purge autoremove auto-remove autopurge
+    update upgrade full-upgrade dist-upgrade edit-sources help source build-dep satisfy
+    clean autoclean auto-clean distclean dist-clean download changelog moo modernize-sources
+    depends rdepends why why-not policy
   )
   common_options=(
     -h --help -v --version -c --config-file -o --option -t --target-release
@@ -56,16 +57,16 @@ _apt_custom() {
   if (( ! option_terminator )) && [[ $PREFIX == -* ]]; then
     options=($common_options)
     case $command in
-      install|reinstall|remove|purge|upgrade|dist-upgrade|full-upgrade|autoremove|autopurge)
+      install|reinstall|remove|purge|upgrade|dist-upgrade|full-upgrade|autoremove|auto-remove|autopurge)
         options+=($generic_options $transaction_options)
         ;;
       update)
         options+=(--list-cleanup --print-uris --allow-insecure-repositories)
         ;;
       list)
-        options+=(--installed --upgradable --manual-installed -a --all-versions)
+        options+=(--installed --upgradable --manual-installed --verbose -a --all-versions)
         ;;
-      show)
+      show|info)
         options+=(-a --all-versions)
         ;;
       depends|rdepends)
@@ -82,11 +83,11 @@ _apt_custom() {
         options+=(-s --simulate --dry-run -b --compile --build -P --build-profiles
           --diff-only --debian-only --tar-only --dsc-only $generic_options)
         ;;
-      build-dep)
+      build-dep|satisfy)
         options+=(-a --host-architecture -s --simulate --dry-run -P --build-profiles
           --purge --solver --no-strict-pinning $generic_options)
         ;;
-      clean|autoclean)
+      clean|autoclean|auto-clean|distclean|dist-clean)
         options+=(-s --simulate --dry-run)
         ;;
       moo)
@@ -112,11 +113,19 @@ _apt_custom() {
         _deb_packages -qr $'\n\t\- /=+-' "$expl_packages[@]" avail
       fi
       ;;
-    remove|purge|autoremove|autopurge)
+    remove|purge|autoremove|auto-remove|autopurge|why)
       _deb_packages "$expl_packages[@]" installed
       ;;
-    show|list|download|changelog|depends|rdepends|source|build-dep|showsrc|policy)
+    show|info|list|download|changelog|depends|rdepends|why-not|satisfy)
       _deb_packages "$expl_packages[@]" avail
+      ;;
+    source|build-dep|showsrc|policy)
+      if [[ $command == build-dep && $PREFIX == (.|/|~)* ]]; then
+        _files -g '*.dsc'
+      else
+        _deb_packages "$expl_packages[@]" avail
+        _deb_packages "$expl_packages[@]" source
+      fi
       ;;
     search)
       _message pattern

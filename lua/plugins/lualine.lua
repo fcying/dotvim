@@ -27,6 +27,7 @@ return {
                 lualine_b = { status.git_status, "diff", "diagnostics" },
                 lualine_c = { "filename" },
                 lualine_x = {
+                    status.just_status,
                     --status.search,
                     --status.macro_recording,
                     "fileformat",

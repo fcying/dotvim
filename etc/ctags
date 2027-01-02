@@ -28,7 +28,7 @@
 --exclude=[lL]ibs
 
 --regex-c=/(.*)\{\{\{/\1/k,key/
---langmap=sh:+(*bashrc)(*zshrc)(*shrc.local)(*.zsh)
+--langmap=sh:+(*bashrc)(*zshrc)(*zshenv)(*shrc.local)(*.zsh)
 --regex-sh=/(.*)\{\{\{/\1/k,key/
 --regex-lua=/(.*)\{\{\{/\1/k,key/
 --regex-lua=/^(target.*function)/\1/f,function/

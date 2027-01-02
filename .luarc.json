@@ -1,0 +1,6 @@
+{
+    "runtime.version": "LuaJIT",
+    "diagnostics.globals": ["vim", "Option"],
+    "workspace.checkThirdParty": false,
+    "workspace.ignoreDir": [".run", "vendor"]
+}

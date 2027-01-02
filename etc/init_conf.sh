@@ -22,6 +22,7 @@ if [[ $app == "ln" ]]; then
         echo "MY_CONFIG_DIR=$config_dir" | tee $HOME/.shrc.local
     fi
 
+    ln -sfv $PWD/zshenv ~/.zshenv
     ln -sfv $PWD/zshrc ~/.zshrc
     ln -sfv $PWD/bashrc ~/.bashrc
     ln -sfv $PWD/dircolors ~/.dircolors

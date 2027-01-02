@@ -1,72 +1,10 @@
 # shellcheck disable=SC2034,SC1117,SC2179,SC2015,SC2181,SC2032,SC2033,SC2154,SC2004
-if [ -f "$HOME/.shrc.local" ]; then
-    source "$HOME/.shrc.local"
-fi
-
-export MY_CONFIG_DIR=${MY_CONFIG_DIR:-"$HOME/.vim/etc"}
-export ATUIN_CONFIG_DIR=${ATUIN_CONFIG_DIR:-"$MY_CONFIG_DIR/atuin"}
-if [ ! -d "$ATUIN_CONFIG_DIR" ]; then
-    unset ATUIN_CONFIG_DIR
-fi
 CDN=${CDN-"https://gh-proxy.org/"}
-
-export PAGER=${PAGER:-"less"}
-export EDITOR="$VISUAL"
-
 USER=${USER:-$(id -u -n)}
 
-# Check if max open files limit is less than 8192, and update if necessary
-if [ "$(ulimit -n)" -lt 8192 ]; then
-    ulimit -n 8192 2>/dev/null
-fi
-
-# Set the default Less options.
-# Mouse-wheel scrolling has been disabled by -X (disable screen clearing).
-# Remove -X and -F (exit if the content fits on one screen) to enable it.
-export LESS='-F -g -i -M -R -S -w -X -z-4'
-
-
-# screen-256color xterm-256color
-#TERM=${ZSH_TERM:-"xterm-256color"}
-
-# LANG zh_CN.UTF-8 en_US.UTF-8 {{{
-export LANG=${ZSH_LANG:-"en_US.UTF-8"}
-export LANGUAGE=${ZSH_LANGUAGE:-"en_US:en"}
-export LC_ALL=$LANG
-
-# path {{{
-# Ensure path arrays do not contain duplicates.
-typeset -gU cdpath fpath mailpath PATH path
+# Completion paths are only needed in interactive shells.
+typeset -gU cdpath fpath mailpath
 typeset +x FPATH
-
-export GO111MODULE=auto
-export GOPATH=$HOME/go
-export GOPROXY=https://goproxy.cn,direct
-export QT_DIR=${QT_DIR:-"$HOME/tool/Qt"}
-export QT_VERSION=${QT_VERSION:-"5.15.2"}
-#export QT_WEBKIT=true
-#export QT_DEBUG_PLUGINS=1
-export LD_LIBRARY_PATH=$HOME/bin/lib:$QT_DIR/$QT_VERSION/gcc_64/lib:$LD_LIBRARY_PATH
-PKG_CONFIG_PATH=$QT_DIR/$QT_VERSION/gcc_64/lib/pkgconfig:$PKG_CONFIG_PATH
-PYTHONPATH=$PYTHONPATH:$MY_CONFIG_DIR/python_script
-export RIPGREP_CONFIG_PATH=$MY_CONFIG_DIR/ripgreprc
-export SHELLCHECK_OPTS="-e SC2164,SC1090,SC2086"
-export RUST_SRC_PATH=$HOME/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/src
-
-path=(
-    "$HOME"/bin
-    "$HOME"/.local/bin
-    "$GOPATH"/bin
-    "$HOME"/.cargo/bin
-    "$HOME"/.bun/bin
-    "$HOME"/.npm/node_modules/.bin
-    "$QT_DIR"/"$QT_VERSION"/gcc_64/bin
-    /snap/bin
-    /usr/local/{sbin,bin}
-    /usr/{sbin,bin}
-    /{sbin,bin}
-    ${path[@]}
-)
 fpath=($MY_CONFIG_DIR/fpath ${fpath[@]})
 
 # wsl2 {{{
@@ -83,9 +21,9 @@ refresh_wsl_interop() {
     fi
 }
 
-[ -d "/mnt/c" ] && [[ "$(uname -a)" == *microsoft* ]] && {
+[[ -d /mnt/c && -r /proc/sys/kernel/osrelease && $(</proc/sys/kernel/osrelease) == *[Mm]icrosoft* ]] && {
     export SCOOP=${SCOOP:-"/mnt/d/tool/scoop"}
-    export PATH=$PATH:$SCOOP/shims:/usr/lib/wsl/lib
+    path+=("$SCOOP/shims" /usr/lib/wsl/lib)
     alias cmd='/mnt/c/Windows/System32/cmd.exe'
     alias taskkill='/mnt/c/Windows/System32/taskkill.exe'
     alias tasklist='/mnt/c/Windows/System32/tasklist.exe'
@@ -104,7 +42,7 @@ refresh_wsl_interop() {
     }
 }
 
-type nvim >/dev/null 2>&1 && {
+if type nvim >/dev/null 2>&1; then
     export VISUAL=${VISUAL:-"nvim"}
     alias vim='nvim'
     alias vi='nvim'
@@ -112,7 +50,10 @@ type nvim >/dev/null 2>&1 && {
     alias nvim-qt="NVIM_GUI=1 nvim-qt"
     alias mvim='nvim -u NORC'
     alias tvim='nvim -u ~/test/nvim/init.lua'
-}
+fi
+if [[ -n "$VISUAL" ]]; then
+    export EDITOR=${EDITOR:-$VISUAL}
+fi
 
 function download() {
     local output="$1"
@@ -153,6 +94,11 @@ autoload -U edit-command-line
 zle -N edit-command-line
 bindkey '^xe' edit-command-line
 bindkey '^x^e' edit-command-line
+
+export ATUIN_CONFIG_DIR=${ATUIN_CONFIG_DIR:-"$MY_CONFIG_DIR/atuin"}
+if [[ ! -d "$ATUIN_CONFIG_DIR" ]]; then
+    unset ATUIN_CONFIG_DIR
+fi
 
 function zsh_post_init() {
     plugin_post_init
@@ -333,20 +279,24 @@ if [[ "$BREW_MIRROR" == "cn" ]]; then
     export HOMEBREW_API_DOMAIN="https://mirrors.tuna.tsinghua.edu.cn/homebrew-bottles/api"
     export HOMEBREW_BOTTLE_DOMAIN="https://mirrors.tuna.tsinghua.edu.cn/homebrew-bottles"
 else
-    unset HOMEBREW_API_DOMAIN
-    unset HOMEBREW_BOTTLE_DOMAIN
+    unset HOMEBREW_API_DOMAIN HOMEBREW_BOTTLE_DOMAIN
 fi
 export HOMEBREW_PREFIX=""
-if [ -d "$HOME/.linuxbrew/bin" ]; then
+if [[ -d "$HOME/.linuxbrew/bin" ]]; then
     HOMEBREW_PREFIX=$HOME/.linuxbrew
-elif [ -d "/home/linuxbrew/.linuxbrew/bin" ]; then
+elif [[ -d /home/linuxbrew/.linuxbrew/bin ]]; then
     HOMEBREW_PREFIX=/home/linuxbrew/.linuxbrew
 fi
 if [ -n "$HOMEBREW_PREFIX" ]; then
+    # A trailing colon retains the system's default search paths.
+    if [[ ${MANPATH:-} != "$HOMEBREW_PREFIX/share/man:"* ]]; then
+        export MANPATH="$HOMEBREW_PREFIX/share/man:${MANPATH:-}"
+    fi
+    if [[ ${INFOPATH:-} != "$HOMEBREW_PREFIX/share/info:"* ]]; then
+        export INFOPATH="$HOMEBREW_PREFIX/share/info:${INFOPATH:-}"
+    fi
     # Keep local completions ahead of Homebrew's autoloaded functions.
     fpath=($MY_CONFIG_DIR/fpath $HOMEBREW_PREFIX/share/zsh/site-functions ${fpath[@]})
-    export MANPATH="$HOMEBREW_PREFIX/share/man:$MANPATH"
-    export INFOPATH="$HOMEBREW_PREFIX/share/info:$INFOPATH"
     function brew() {
         PATH_TEMP=$PATH
         #export LDFLAGS="-R$HOMEBREW_PREFIX/lib"
@@ -784,8 +734,8 @@ function lsof_app() {
 #export REPO_URL='https://mirrors.tuna.tsinghua.edu.cn/git/git-repo'
 #export REPO_URL='https://mirrors.bfsu.edu.cn/git/git-repo'
 export REPO_URL='https://gerrit-googlesource.proxy.ustclug.org/git-repo'
-alias repo_sync='while true; do repo sync; if [ $? -eq 0 ]; then echo "sync ok"; break; fi; done'
 export USE_CCACHE=1
+alias repo_sync='while true; do repo sync; if [ $? -eq 0 ]; then echo "sync ok"; break; fi; done'
 function adb_logcat() {
     local search_opt
     [ -n "$1" ] && search_opt="| rg \"$*\"" || search_opt=""

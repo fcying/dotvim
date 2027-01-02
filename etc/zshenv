@@ -1,0 +1,70 @@
+# Environment for all Zsh invocations, including `zsh -c`.
+if [ -f "$HOME/.shrc.local" ]; then
+    source "$HOME/.shrc.local"
+fi
+
+# Raise the soft open file limit only when the hard limit allows it.
+_nofile_soft=$(ulimit -Sn)
+_nofile_hard=$(ulimit -Hn)
+if [[ $_nofile_soft != unlimited && $_nofile_soft -lt 8192 ]] &&
+    [[ $_nofile_hard == unlimited || $_nofile_hard -ge 8192 ]]; then
+    ulimit -Sn 8192
+fi
+unset _nofile_soft _nofile_hard
+
+export MY_CONFIG_DIR=${MY_CONFIG_DIR:-"$HOME/.vim/etc"}
+
+export LANG=${ZSH_LANG:-"en_US.UTF-8"}
+export LANGUAGE=${ZSH_LANGUAGE:-"en_US:en"}
+export LC_ALL=$LANG
+export PAGER=${PAGER:-"less"}
+export LESS='-F -g -i -M -R -S -w -X -z-4'
+
+export GO111MODULE=auto
+export GOPATH=$HOME/go
+export GOPROXY=https://goproxy.cn,direct
+export QT_DIR=${QT_DIR:-"$HOME/tool/Qt"}
+export QT_VERSION=${QT_VERSION:-"5.15.2"}
+export RIPGREP_CONFIG_PATH=$MY_CONFIG_DIR/ripgreprc
+export SHELLCHECK_OPTS="-e SC2164,SC1090,SC2086"
+export RUST_SRC_PATH=$HOME/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/src
+
+# Keep LuaLS runtime files out of the system installation directory.
+export LLS_LOG_PATH=${LLS_LOG_PATH:-"${XDG_CACHE_HOME:-$HOME/.cache}/lua-language-server/log"}
+export LLS_META_PATH=${LLS_META_PATH:-"${XDG_CACHE_HOME:-$HOME/.cache}/lua-language-server/meta"}
+
+# Keep inherited search paths unique across nested shells.
+export PATH
+typeset -gU PATH path
+path=(
+    "$HOME"/bin
+    "$HOME"/.local/bin
+    "$GOPATH"/bin
+    "$HOME"/.cargo/bin
+    "$HOME"/.bun/bin
+    "$HOME"/.npm/node_modules/.bin
+    "$QT_DIR"/"$QT_VERSION"/gcc_64/bin
+    /snap/bin
+    /usr/local/{sbin,bin}
+    /usr/{sbin,bin}
+    /{sbin,bin}
+    "${path[@]}"
+)
+
+# Tie each exported path to an array before enabling uniqueness on both.
+typeset -gxT LD_LIBRARY_PATH ld_library_path
+typeset -gxT PKG_CONFIG_PATH pkg_config_path
+typeset -gxT PYTHONPATH pythonpath
+typeset -gU LD_LIBRARY_PATH ld_library_path
+typeset -gU PKG_CONFIG_PATH pkg_config_path
+typeset -gU PYTHONPATH pythonpath
+
+# On Zsh 5.9, assigning the array can leave duplicates in the exported string.
+LD_LIBRARY_PATH="$HOME/bin/lib:$QT_DIR/$QT_VERSION/gcc_64/lib:${LD_LIBRARY_PATH:-}"
+PKG_CONFIG_PATH="$QT_DIR/$QT_VERSION/gcc_64/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+PYTHONPATH="${PYTHONPATH:-}:$MY_CONFIG_DIR/python_script"
+
+# Unquoted Zsh arrays omit empty directories without splitting on spaces.
+ld_library_path=(${ld_library_path[@]})
+pkg_config_path=(${pkg_config_path[@]})
+pythonpath=(${pythonpath[@]})
